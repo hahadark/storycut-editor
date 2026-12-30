@@ -1,0 +1,25 @@
+# Only the release files below belong in Git.
+*
+!/.gitignore
+!/README.md
+!/THIRD_PARTY.md
+!/server.py
+!/libraries.py
+!/web/
+!/web/app.js
+!/web/player.js
+!/web/picker.js
+!/web/edge22.js
+!/web/trim.js
+!/web/app.css
+!/web/picker.css
+!/web/index.html
+!/docs/
+!/docs/timeline.png
+!/docs/gallery.png
+!/docs/trim.png
+!/examples/
+!/examples/dawn.png
+!/examples/orbit.webm
+!/examples/dusk.png
+!/examples/reef.png

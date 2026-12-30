@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Storycut · 편집창</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/s/vis-timeline.css" />
+    <link rel="stylesheet" href="/s/app.css" />
+    <link rel="stylesheet" href="/s/picker.css" />
+    <style>
+      #cut-dialog {
+        width: min(1000px, 96vw) !important;
+      }
+      .cut-previews {
+        display: grid;
+        grid-template-columns: 1fr 1.6fr;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .cut-previews > div {
+        min-width: 0;
+      }
+      #cut-dialog #cut-video,
+      #cut-result {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16/9;
+        object-fit: contain;
+        background: #101317;
+      }
+      #cut-dialog #cut-video {
+        height: calc((min(1000px, 96vw) - 42px) * 0.346);
+      }
+      #cut-result {
+        touch-action: none;
+        cursor: move;
+      }
+      #cut-mode {
+        font-size: 15px;
+        background: #182226;
+        color: white;
+        padding: 7px;
+        border: 1px solid #789;
+        border-radius: 6px;
+      }
+      #cut-seek {
+        width: 100%;
+        height: 26px;
+        accent-color: #60dfca;
+        margin: 5px 0;
+      }
+      #cut-track {
+        position: relative;
+        height: 9px;
+        margin: 14px 0 24px;
+        border-radius: 5px;
+      }
+      #cut-track input {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        margin: 0;
+        appearance: none;
+        background: transparent;
+        pointer-events: none;
+        height: 9px;
+      }
+      #cut-track input::-webkit-slider-thumb {
+        appearance: none;
+        width: 22px;
+        height: 26px;
+        border-radius: 5px;
+        background: #ffc353;
+        border: 2px solid #352502;
+        pointer-events: auto;
+        cursor: ew-resize;
+      }
+      #cut-track input::-moz-range-thumb {
+        pointer-events: auto;
+        background: #ffc353;
+        width: 20px;
+        height: 24px;
+      }
+      #cut-track #cut-ar {
+        top: -6px;
+      }
+      #cut-track #cut-zr {
+        top: 6px;
+      }
+      #cut-dialog input[type="range"] {
+        touch-action: none;
+      }
+      @media (max-width: 620px) {
+        .cut-previews {
+          grid-template-columns: 1fr 2fr;
+          font-size: 12px;
+        }
+        #cut-dialog #cut-video {
+          height: 30vw;
+        }
+        #cut-dialog .cut-row input[type="range"] {
+          flex-basis: 24%;
+          order: 0;
+        }
+        #cut-dialog .cut-row {
+          gap: 4px;
+        }
+        #cut-dialog #cut-info {
+          font-size: 12px;
+        }
+        #cut-dialog .cut-head {
+          gap: 6px;
+        }
+      }
+    </style>
+    <style>
+      #cut-dialog .cut-head:last-child {
+        position: sticky;
+        bottom: -10px;
+        background: #20272b;
+        padding: 6px 0;
+        border-top: 1px solid #435054;
+      }
+      #cut-track #cut-ar {
+        top: -9px;
+      }
+      #cut-track #cut-zr {
+        top: 9px;
+      }
+      #cut-dialog #cut-track input::-webkit-slider-thumb {
+        height: 19px;
+      }
+      #cut-dialog #cut-video {
+        max-height: none;
+      }
+      @media (max-width: 620px) {
+        #cut-dialog .cut-head:last-child {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        #cut-dialog .cut-head:last-child button {
+          min-height: 34px;
+          padding: 5px;
+          font-size: 13px;
+        }
+        #cut-dialog .cut-row {
+          margin: 6px 0;
+        }
+        #cut-dialog #cut-info,
+        #cut-dialog #cut-effect,
+        #cut-dialog #cut-error {
+          font-size: 12px;
+          margin: 4px 0;
+        }
+        #cut-dialog .cut-row input[type="number"] {
+          width: 82px;
+        }
+        #cut-dialog #cut-mode {
+          padding: 6px;
+          font-size: 13px;
+          max-width: 48%;
+        }
+        #cut-dialog #cut-whole {
+          font-size: 12px;
+          padding: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Storycut</h1>
+      <span id="ver-wrap"
+        ><label for="ver">판 </label
+        ><select id="ver"></select></span
+      ><span id="msg" role="status"></span
+      ><button id="pk-open" class="main">행사 리스트</button
+      ><button id="help-b" class="quiet">쓰는 법</button>
+    </header>
+    <div id="bar" hidden></div>
+    <main>
+      <section id="view">
+        <div id="stage">
+          <canvas id="cv" aria-label="영상 화면"></canvas>
+          <div id="boxlay"><div id="box" hidden></div></div>
+          <button id="big" aria-label="재생">▶</button>
+        </div>
+        <div id="ctl">
+          <button id="play" class="main">▶ 재생</button
+          ><button id="prev1" title="한 프레임 뒤로 (←)">◀ 한 칸</button
+          ><button id="next1" title="한 프레임 앞으로 (→)">한 칸 ▶</button
+          ><output id="time">0:00.0</output><span id="now"></span
+          ><label id="vol-l"
+            >소리
+            <input id="vol" type="range" min="0" max="1" step=".05" value="1"
+          /></label>
+        </div>
+      </section>
+      <aside id="side">
+        <section id="compose">
+          <h2>지시 적기</h2>
+          <p id="range">타임바를 끌어 구간을 잡아 주세요.</p>
+          <div class="row">
+            <button id="in">시작 찍기</button><button id="out">끝 찍기</button
+            ><button id="one-b">이 순간만</button
+            ><button id="whole">이 장면 전체</button>
+          </div>
+          <textarea
+            id="text"
+            rows="3"
+            maxlength="4000"
+            placeholder="예) 이 장면은 조금 더 길게 보여 주세요"
+            aria-label="지시 내용"
+          ></textarea>
+          <div class="row">
+            <button id="drawb">화면에 네모 그리기</button
+            ><button id="preview">이 구간만 재생</button
+            ><button id="clear" class="quiet">구간 지우기</button
+            ><button id="save" class="main">지시 저장</button>
+          </div>
+        </section>
+        <section id="list-s">
+          <h2>적어 둔 지시 <small id="cnt"></small></h2>
+          <ol id="list"></ol>
+        </section>
+        <section id="scene">
+          <h2>이 장면 <small id="sc-name"></small></h2>
+          <p id="sc-src"></p>
+          <div class="row">
+            <button id="move22">확대·축소 효과</button
+            ><button id="cut-open" class="main" hidden>원본 구간 · 크롭</button
+            ><button id="sc-off">장면 끄기</button
+            ><button id="ev-off">행사 전체 끄기</button
+            ><button id="look">셀 느낌으로 보기</button
+            ><button id="undo">되돌리기</button
+            ><button id="sp-b">쓰지 않은 장면 보기</button>
+          </div>
+          <div class="row">
+            <button id="mv-l">앞 장면과 바꾸기</button
+            ><button id="mv-r">뒤 장면과 바꾸기</button>
+          </div>
+          <div class="row trim">
+            <span>앞부분</span><button data-trim="front,.2">0.2초 줄이기</button
+            ><button data-trim="front,-.2">0.2초 늘리기</button>
+          </div>
+          <div class="row trim">
+            <span>뒷부분</span><button data-trim="back,.2">0.2초 줄이기</button
+            ><button data-trim="back,-.2">0.2초 늘리기</button>
+          </div>
+        </section>
+      </aside>
+      <section id="pk" hidden aria-label="행사 리스트와 사진 고르기">
+        <div id="pk-top">
+          <button id="pk-back" hidden>← 행사 리스트</button>
+          <div id="pk-tt">
+            <h2 id="pk-title">행사 리스트</h2>
+            <p id="pk-sub"></p>
+          </div>
+          <span id="pk-saved" role="status"></span
+          ><button id="pk-likes"></button
+          ><button id="pk-x" class="quiet">닫기</button>
+        </div>
+        <div id="pk-scroll">
+          <p id="pk-note" hidden></p>
+          <div id="pk-tray" hidden></div>
+          <div id="pk-tools" hidden></div>
+          <div id="pk-ups" hidden></div>
+          <div id="pk-body"></div>
+        </div>
+        <input
+          id="pk-file"
+          type="file"
+          multiple
+          hidden
+          accept=".jpg,.jpeg,.webp,.png,.webm,.mp4,.mov,.m4v"
+        />
+        <p id="pk-drop">여기에 놓으시면 이 행사에 올라갑니다</p>
+      </section>
+      <section id="tlwrap">
+        <div id="tlbar">
+          <button class="main" id="events">행사 추가 · 선택</button
+          ><button id="zo">작게</button><button id="zi">크게</button
+          ><button id="za">전체 보기</button><button id="zs">지금 자리</button
+          ><button id="grab" aria-pressed="false">끌어서 구간 잡기</button
+          ><span id="hint">양끝 Ⅱ로 길이 조절 · 가운데를 끌면 지시 구간</span>
+        </div>
+        <div id="tlbox">
+          <div id="tl"></div>
+          <div id="sel" hidden><i class="h l"></i><i class="h r"></i></div>
+          <div id="ph"></div>
+        </div>
+        <div id="over">
+          <div id="win"></div>
+          <div id="pos"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="spare">
+      <div class="row">
+        <h2>쓰지 않은 장면</h2>
+        <select id="sp-ev" aria-label="행사"></select
+        ><button id="sp-x" class="quiet">닫기</button>
+      </div>
+      <p id="sp-info">넣고 싶은 장면을 누르시면 지시 칸에 적힙니다.</p>
+      <div id="sp-grid"></div>
+    </dialog>
+    <dialog id="pk-big" aria-label="크게 보기">
+      <div id="pk-bh">
+        <span id="pk-bt"></span><span id="pk-zt"></span
+        ><button id="pk-bx">닫기</button>
+      </div>
+      <div id="pk-bw">
+        <button id="pk-prev" aria-label="앞 사진">◀</button>
+        <div id="pk-bs"></div>
+        <button id="pk-next" aria-label="다음 사진">▶</button>
+      </div>
+      <p id="pk-bm"></p>
+      <div id="pk-br" hidden></div>
+      <div id="pk-bb"></div>
+      <input
+        id="pk-memo"
+        maxlength="300"
+        placeholder="한 줄 메모 (예: 조금 더 길게)"
+        aria-label="한 줄 메모"
+        hidden
+      />
+    </dialog>
+    <dialog id="help">
+      <h2>쓰는 법</h2>
+      <ol>
+        <li>
+          「행사 리스트」에서 「＋ 새 행사」를 누르세요. 내 자료를 올리고
+          「고르기」로 순서를 정한 다음 「본편에 넣고 저장」을 누르세요.
+        </li>
+        <li>
+          사진·영상 양끝 Ⅱ를 끌면 길이가 바뀝니다. 한 프레임씩 조절하고
+          「적용하고 저장」을 누르세요. 양끝을 한 번 눌러 「효과 조절」도 열 수
+          있습니다.
+        </li>
+        <li>재생해 보시다가 고치고 싶은 곳을 타임바에서 끌어 잡으세요.</li>
+        <li>
+          오른쪽 칸(휴대폰은 아래 칸)에 바라시는 점을 적고 「지시 저장」을
+          누르세요.
+        </li>
+        <li>
+          지시는 내 컴퓨터에 메모로 저장됩니다. 목록을 누르면 그 구간으로
+          이동합니다.
+        </li>
+      </ol>
+      <button id="help-x" class="main">시작하기</button>
+    </dialog>
+    <dialog id="cut-dialog" aria-labelledby="cut-title">
+      <div class="cut-head">
+        <h2 id="cut-title">원본 구간 · 크롭</h2>
+        <button id="cut-cancel">취소</button>
+      </div>
+      <p id="cut-info"></p>
+      <div class="cut-previews">
+        <div>
+          <small>전체 원본</small
+          ><video playsinline preload="auto" id="cut-video"></video>
+        </div>
+        <div>
+          <small>16:9 결과 · 화면을 끌어 위치 조절</small
+          ><canvas id="cut-result" width="960" height="540"></canvas>
+        </div>
+      </div>
+      <div class="cut-head">
+        <button id="cut-toggle">▶ 재생 / 정지</button
+        ><output id="cut-clock"></output
+        ><button id="cut-gallery">행사 목록</button>
+      </div>
+      <input
+        id="cut-seek"
+        type="range"
+        min="0"
+        step=".001"
+        aria-label="전체 원본 탐색"
+      />
+      <div id="cut-track">
+        <input
+          id="cut-ar"
+          aria-label="구간 시작 손잡이"
+          type="range"
+          min="0"
+          step=".001"
+        /><input
+          id="cut-zr"
+          aria-label="구간 끝 손잡이"
+          type="range"
+          min="0"
+          step=".001"
+        />
+      </div>
+      <div class="cut-row">
+        <label for="cut-mode">화면</label
+        ><select id="cut-mode">
+          <option value="fill">가로 화면 채우기 · 크롭</option>
+          <option value="fit">원본 맞춤 · 좌우 여백</option></select
+        ><button id="cut-whole">전체 원본으로 초기화</button>
+      </div>
+      <div class="cut-row">
+        <label for="cut-zoom">확대 / 여백 폭</label
+        ><input type="range" id="cut-zoom" min="1" max="5" step=".001" /><output
+          id="cut-factor"
+        ></output>
+      </div>
+      <div class="cut-row">
+        <label for="cut-x">가로</label
+        ><input type="range" id="cut-x" min="0" max="1" step=".001" /><label
+          for="cut-y"
+          >세로</label
+        ><input type="range" id="cut-y" min="0" max="1" step=".001" />
+      </div>
+      <small id="cut-area"></small>
+
+      <div class="cut-row">
+        <label for="cut-a">시작</label
+        ><input id="cut-a" type="number" min="0" step="0.01" /><button
+          id="cut-set-a"
+        >
+          여기서 시작
+        </button>
+      </div>
+      <div class="cut-row">
+        <label for="cut-z">끝</label
+        ><input id="cut-z" type="number" min="0" step="0.01" /><button
+          id="cut-set-z"
+        >
+          여기까지
+        </button>
+      </div>
+      <p id="cut-effect" aria-live="polite"></p>
+      <p id="cut-error" role="status"></p>
+      <div class="cut-head">
+        <button id="cut-undo">직전 저장 되돌리기</button
+        ><button id="cut-reset">변경 취소</button
+        ><button id="cut-play">▶ 구간 미리보기</button
+        ><button id="cut-save" class="main">적용하고 저장</button>
+      </div>
+    </dialog>
+    <style>
+      #cut-dialog {
+        width: min(680px, 92vw);
+        max-width: 95vw;
+        padding: 16px;
+        box-sizing: border-box;
+        background: #20272b;
+        color: #fafafa;
+        border: 1px solid #66777e;
+        border-radius: 14px;
+        max-height: 95dvh;
+        overflow: auto;
+      }
+      #cut-dialog::backdrop {
+        background: #000b;
+      }
+      #cut-dialog p {
+        margin: 8px 0;
+        font-size: 14px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .cut-head,
+      .cut-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .cut-head h2 {
+        margin: 0;
+        font-size: 19px;
+      }
+      #cut-video {
+        width: 100%;
+        height: min(36dvh, 340px);
+        background: #080b0d;
+        display: block;
+        object-fit: contain;
+      }
+      .cut-row {
+        margin: 10px 0;
+      }
+      .cut-row input[type="number"] {
+        width: 95px;
+        background: #12191c;
+        color: white;
+        border: 1px solid #718285;
+        padding: 7px;
+        font: 16px system-ui;
+        border-radius: 6px;
+      }
+      .cut-row input[type="range"] {
+        min-width: 86px;
+        flex: 1;
+        accent-color: #efb543;
+      }
+      #cut-error {
+        color: #ffcd91;
+      }
+      #cut-effect {
+        color: #a9efdc;
+      }
+      #pk .cut-card {
+        width: calc(100% - 10px);
+        margin: 0 5px 5px;
+        background: #f4bd52;
+        color: #17191b;
+        font-weight: bold;
+      }
+      @media (max-width: 520px) {
+        .cut-row input[type="range"] {
+          order: 4;
+          flex-basis: 100%;
+        }
+        #cut-dialog button {
+          font-size: 14px;
+          padding: 8px;
+        }
+        #cut-dialog {
+          padding: 10px;
+        }
+        .cut-head {
+          gap: 4px;
+        }
+      }
+    </style>
+    <script src="/s/vis-timeline.js"></script>
+    <script src="/s/player.js"></script>
+    <script src="/s/app.js"></script>
+    <script src="/s/sortable.js"></script>
+    <script src="/s/panzoom.js"></script>
+    <script src="/s/picker.js"></script>
+    <script src="/s/trim.js"></script>
+    <script src="/s/edge22.js"></script>
+  </body>
+</html>
